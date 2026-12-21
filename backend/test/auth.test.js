@@ -74,3 +74,23 @@ test("login rejects invalid credentials and issues a limited JWT", { skip: !url 
   const failure = await post("/login", { email, password }, 500);
   assert.deepEqual(failure, { error: { message: "Internal server error" } });
 });
+
+test("me restores only a valid session for an existing account", { skip: !url }, async (t) => {
+  const { account, post, base, prisma } = await setup(t);
+  const { email, password } = account;
+  const { user } = await post("/register", account, 201);
+  const { token } = await post("/login", { email, password }, 200);
+  const me = (authorization) => fetch(base + "/me", {
+    headers: authorization ? { Authorization: authorization } : {},
+  });
+  for (const header of [null, "Bearer malformed", "Basic " + token, "Bearer " + token + " extra"]) {
+    const response = await me(header);
+    assert.equal(response.status, 401);
+    assert.deepEqual(await response.json(), { error: { message: "Authentication required" } });
+  }
+  const response = await me("Bearer " + token);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { user });
+  await prisma.user.delete({ where: { id: user.id } });
+  assert.equal((await me("Bearer " + token)).status, 401);
+});

@@ -3,6 +3,7 @@ import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
 import { issueToken } from "../lib/token.js";
 import { sendError } from "../middleware/errors.js";
+import { requireAuth } from "../middleware/requireAuth.js";
 import { validate } from "../middleware/validate.js";
 import { loginSchema, registerSchema } from "../schemas/auth.js";
 
@@ -36,4 +37,13 @@ authRouter.post("/login", validate(loginSchema), async (req, res) => {
 
   const { passwordHash, ...user } = account;
   res.set("Cache-Control", "no-store").json({ user, token: issueToken(user.id) });
+});
+
+authRouter.get("/me", requireAuth, async (req, res) => {
+  const user = await prisma.user.findUnique({
+    where: { id: req.userId },
+    select: publicUser,
+  });
+  if (!user) return sendError(res, 401, "Authentication required");
+  res.set("Cache-Control", "no-store").json({ user });
 });
