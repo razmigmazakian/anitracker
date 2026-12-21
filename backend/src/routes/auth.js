@@ -1,8 +1,10 @@
 import bcrypt from "bcrypt";
 import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
+import { issueToken } from "../lib/token.js";
+import { sendError } from "../middleware/errors.js";
 import { validate } from "../middleware/validate.js";
-import { registerSchema } from "../schemas/auth.js";
+import { loginSchema, registerSchema } from "../schemas/auth.js";
 
 export const authRouter = Router();
 
@@ -16,4 +18,22 @@ authRouter.post("/register", validate(registerSchema), async (req, res) => {
     select: publicUser,
   });
   res.status(201).json({ user });
+});
+
+// Use the same bcrypt work factor even when the email is unknown.
+const dummyHash = "$2b$12$M8Ci2cfFK4R2Tl5OMF3f.ORujTcP52RwW/kphMZxyJB5K2B1Naeee";
+
+authRouter.post("/login", validate(loginSchema), async (req, res) => {
+  const { email, password } = req.body;
+  const account = await prisma.user.findUnique({
+    where: { email },
+    select: { ...publicUser, passwordHash: true },
+  });
+  const matches = await bcrypt.compare(password, account?.passwordHash ?? dummyHash);
+  if (!account || !matches) {
+    return sendError(res, 401, "Invalid email or password");
+  }
+
+  const { passwordHash, ...user } = account;
+  res.set("Cache-Control", "no-store").json({ user, token: issueToken(user.id) });
 });
