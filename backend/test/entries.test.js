@@ -54,3 +54,19 @@ test("list and detail hide other users' entries", { skip: !url }, async (t) => {
   assert.deepEqual(await b("GET", "", 200), { entries: [] });
   assert.deepEqual(await b("GET", path, 404), await b("GET", "/missing", 404));
 });
+
+test("creation validates catalogue data and enforces per-user uniqueness", { skip: !url }, async (t) => {
+  const { a, b } = await setup(t);
+  const data = { animeId: "1", status: "planned" };
+  for (const fields of [
+    { userId: "other" }, { animeId: "unknown" }, { animeId: 1 }, { status: "bad" },
+    { score: 11 }, { notes: "x".repeat(201) }, { episodesWatched: -1 },
+    { episodesWatched: 1.5 }, { episodesWatched: 29 },
+  ]) {
+    await b("POST", "", 400, { ...data, ...fields });
+  }
+  await a("POST", "", 409, data);
+  const { entry } = await b("POST", "", 201, data);
+  assert.equal(entry.episodesWatched, 0);
+  assert.deepEqual(await b("GET", "", 200), { entries: [entry] });
+});
