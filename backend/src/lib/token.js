@@ -18,3 +18,16 @@ export function issueToken(userId) {
     expiresIn: "7d",
   });
 }
+
+export function verifyToken(token) {
+  try {
+    const claims = jwt.verify(token, secret(), { algorithms: ["HS256"], issuer });
+    if (typeof claims.sub !== "string" || !claims.sub || !Number.isFinite(claims.exp)) {
+      return null;
+    }
+    return claims.sub;
+  } catch (error) {
+    if (error instanceof jwt.JsonWebTokenError) return null;
+    throw error;
+  }
+}
