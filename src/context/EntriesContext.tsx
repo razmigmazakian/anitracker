@@ -1,94 +1,135 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useAuth } from "@/context/AuthContext";
+import { ApiError } from "@/lib/api";
 import type { ListEntry } from "@/types/anime";
 
+type SavedEntry = ListEntry & { id: string };
+type ApiEntry = Omit<SavedEntry, "score" | "notes"> & {
+  score: number | null;
+  notes: string | null;
+};
+
 type EntriesContextValue = {
-  entries: ListEntry[];
+  entries: SavedEntry[];
   isLoading: boolean;
+  isSaving: boolean;
   error: string | null;
-  addEntry: (entry: ListEntry) => void;
-  updateEntry: (entry: ListEntry) => void;
-  removeEntry: (animeId: string) => void;
+  refresh: () => void;
+  addEntry: (entry: ListEntry) => Promise<boolean>;
+  updateEntry: (entry: ListEntry) => Promise<boolean>;
+  removeEntry: (animeId: string) => Promise<boolean>;
 };
 
 const EntriesContext = createContext<EntriesContextValue | null>(null);
 
+function fromApi({ id, animeId, status, episodesWatched, score, notes }: ApiEntry): SavedEntry {
+  return { id, animeId, status, episodesWatched, score: score ?? undefined, notes: notes ?? undefined };
+}
+
+function editableFields({ status, episodesWatched, score, notes }: ListEntry) {
+  return { status, episodesWatched, score: score ?? null, notes: notes ?? null };
+}
+
+// The root layout remounts this provider when the account changes.
 export function EntriesProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
-  const storageKey = user ? `anitracker:entries:${user.id}` : null;
-  const [entries, setEntries] = useState<ListEntry[]>([]);
+  const { user, request } = useAuth();
+  const [entries, setEntries] = useState<SavedEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const didLoad = useRef(false);
+  const [revision, setRevision] = useState(0);
+  const pending = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    if (!storageKey) return;
-    let active = true;
+    if (!user) return;
+    const controller = new AbortController();
+    const { signal } = controller;
 
-    const loadEntries = async () => {
+    async function load() {
       try {
-        const stored = await AsyncStorage.getItem(storageKey);
-        if (!active) return;
-
-        setEntries(stored === null ? [] : JSON.parse(stored));
-        didLoad.current = true;
-      } catch {
-        if (active) setError("Could not load your list.");
+        const result = await request<{ entries: ApiEntry[] }>("/entries", { signal });
+        if (!signal.aborted) setEntries(result.entries.map(fromApi));
+      } catch (cause) {
+        if (!signal.aborted) {
+          setError(cause instanceof ApiError ? cause.message : "Could not load your list.");
+        }
       } finally {
-        if (active) setIsLoading(false);
+        if (!signal.aborted) setIsLoading(false);
       }
-    };
+    }
 
-    void loadEntries();
+    void load();
     return () => {
-      active = false;
+      controller.abort();
+      pending.current?.abort();
     };
-  }, [storageKey]);
+  }, [user, request, revision]);
 
-  useEffect(() => {
-    // A failed read must never overwrite the existing list with the initial empty array.
-    if (isLoading || !didLoad.current) return;
+  function refresh() {
+    if (isLoading || pending.current) return;
+    setError(null);
+    setIsLoading(true);
+    setRevision((value) => value + 1);
+  }
 
-    if (!storageKey) return;
-    let active = true;
-
-    const saveEntries = async () => {
-      try {
-        await AsyncStorage.setItem(storageKey, JSON.stringify(entries));
-        if (active) setError(null);
-      } catch {
-        if (active) setError("Could not save your list.");
+  async function mutate(animeId: string, method: "POST" | "PATCH" | "DELETE", body?: object) {
+    if (!user || isLoading || pending.current) return false;
+    let path: `/${string}` = "/entries";
+    if (method !== "POST") {
+      const existing = entries.find((entry) => entry.animeId === animeId);
+      if (!existing) {
+        setError("Entry not found. Refresh your list.");
+        return false;
       }
-    };
+      path = `/entries/${existing.id}`;
+    }
 
-    void saveEntries();
-    return () => {
-      active = false;
-    };
-  }, [entries, isLoading, storageKey]);
+    const controller = new AbortController();
+    pending.current = controller;
+    setIsSaving(true);
+    setError(null);
+    try {
+      const result = await request<{ entry: ApiEntry } | undefined>(path, {
+        method, body, signal: controller.signal,
+      });
+      if (controller.signal.aborted) return false;
+      if (result) {
+        const saved = fromApi(result.entry);
+        setEntries((previous) => method === "POST"
+          ? [...previous, saved]
+          : previous.map((entry) => entry.id === saved.id ? saved : entry));
+      } else {
+        setEntries((previous) => previous.filter((entry) => entry.animeId !== animeId));
+      }
+      return true;
+    } catch (cause) {
+      if (!controller.signal.aborted) {
+        setError(cause instanceof ApiError ? cause.message : "Could not save your changes.");
+      }
+      return false;
+    } finally {
+      pending.current = null;
+      if (!controller.signal.aborted) setIsSaving(false);
+    }
+  }
 
   function addEntry(entry: ListEntry) {
-    setEntries((previous) =>
-      previous.some((item) => item.animeId === entry.animeId)
-        ? previous
-        : [...previous, entry],
-    );
+    return mutate(entry.animeId, "POST", { animeId: entry.animeId, ...editableFields(entry) });
   }
 
   function updateEntry(entry: ListEntry) {
-    setEntries((previous) =>
-      previous.map((item) => (item.animeId === entry.animeId ? entry : item)),
-    );
+    return mutate(entry.animeId, "PATCH", editableFields(entry));
   }
 
   function removeEntry(animeId: string) {
-    setEntries((previous) => previous.filter((item) => item.animeId !== animeId));
+    return mutate(animeId, "DELETE");
   }
 
   return (
-    <EntriesContext.Provider value={{ entries, isLoading, error, addEntry, updateEntry, removeEntry }}>
+    <EntriesContext.Provider
+      value={{ entries, isLoading, isSaving, error, refresh, addEntry, updateEntry, removeEntry }}
+    >
       {children}
     </EntriesContext.Provider>
   );
@@ -96,8 +137,6 @@ export function EntriesProvider({ children }: { children: ReactNode }) {
 
 export function useEntries() {
   const context = useContext(EntriesContext);
-  if (!context) {
-    throw new Error("useEntries must be used within EntriesProvider");
-  }
+  if (!context) throw new Error("useEntries must be used within EntriesProvider");
   return context;
 }

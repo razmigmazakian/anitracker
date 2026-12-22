@@ -49,7 +49,7 @@ function EntryForm({ anime, entry }: { anime: Anime; entry?: ListEntry }) {
     setErrors((prev) => ({ ...prev, episodesWatched: undefined }));
   }
 
-  function saveEntry() {
+  async function saveEntry() {
     const result = entrySchema.safeParse({
       status,
       episodesWatched: episodes,
@@ -74,11 +74,8 @@ function EntryForm({ anime, entry }: { anime: Anime; entry?: ListEntry }) {
 
     setErrors({});
     const savedEntry: ListEntry = { animeId: anime.id, ...result.data };
-    if (isEditing) {
-      updateEntry(savedEntry);
-    } else {
-      addEntry(savedEntry);
-    }
+    const saved = await (isEditing ? updateEntry(savedEntry) : addEntry(savedEntry));
+    if (!saved) return;
 
     const message = `Your entry for ${anime.title} was saved.`;
     function leaveForm() {
