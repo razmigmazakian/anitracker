@@ -95,3 +95,18 @@ test("only the owner may edit or delete an entry", { skip: !url }, async (t) => 
   await a("GET", path, 404);
   assert.deepEqual(await a("GET", "", 200), { entries: [] });
 });
+
+test("title and status filters combine within the current account", { skip: !url }, async (t) => {
+  const { a, b } = await setup(t);
+  const { entry } = await a("POST", "", 201, { animeId: "3", status: "planned" });
+  for (const query of ["?status=planned", "?q=YOUR%20name", "?status=planned&q=Name"]) {
+    assert.deepEqual(await a("GET", query, 200), { entries: [entry] });
+    assert.deepEqual(await b("GET", query, 200), { entries: [] });
+  }
+  for (const query of ["?status=watching&q=Name", "?q=absent"]) {
+    assert.deepEqual(await a("GET", query, 200), { entries: [] });
+  }
+  for (const query of ["?status=invalid", "?q=a&q=b", "?userId=other"]) {
+    await a("GET", query, 400);
+  }
+});

@@ -26,3 +26,8 @@ export const updateEntry = fields.partial().refine(
   (data) => Object.keys(data).length > 0,
   "Provide at least one field to update",
 );
+
+export const entryFilters = z.strictObject({
+  status: z.enum(ListStatus).optional(),
+  q: z.string().trim().max(200).toLowerCase().optional(),
+});

@@ -1,9 +1,11 @@
+import { z } from "zod";
+import { catalogue } from "../../../src/data/catalogue.ts";
 import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { sendError } from "../middleware/errors.js";
 import { validate } from "../middleware/validate.js";
-import { createEntry, updateEntry, withinLimit } from "../schemas/entries.js";
+import { createEntry, entryFilters, updateEntry, withinLimit } from "../schemas/entries.js";
 
 export const entriesRouter = Router();
 entriesRouter.use(requireAuth);
@@ -13,8 +15,20 @@ function ownedEntry(req) {
 }
 
 entriesRouter.get("/", async (req, res) => {
+  const result = entryFilters.safeParse(req.query);
+  if (!result.success) {
+    return sendError(res, 400, "Invalid filters", z.flattenError(result.error));
+  }
+  const { status, q } = result.data;
+  const where = { userId: req.userId };
+  if (status) where.status = status;
+  if (q) {
+    const ids = catalogue.filter((anime) => anime.title.toLowerCase().includes(q))
+      .map((anime) => anime.id);
+    where.animeId = { in: ids };
+  }
   const entries = await prisma.listEntry.findMany({
-    where: { userId: req.userId },
+    where,
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   });
   res.json({ entries });
