@@ -7,6 +7,7 @@ import { colors, fontSize, radius, spacing, touchTarget } from "@/constants/them
 type Props = Pick<
   TextInputProps,
   | "keyboardType"
+  | "editable"
   | "multiline"
   | "autoComplete"
   | "textContentType"

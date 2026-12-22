@@ -1,7 +1,7 @@
 import Constants from "expo-constants";
-import { router } from "expo-router";
+import { useAuth } from "@/context/AuthContext";
 import {
-  ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View,
+  ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, Text, View,
   type AlertButton,
 } from "react-native";
 
@@ -15,6 +15,7 @@ import { catalogue } from "@/data/catalogue";
 const cancel: AlertButton = { text: "Cancel", style: "cancel" };
 
 export default function ProfileScreen() {
+  const { logout } = useAuth();
   const { entries, isLoading, error } = useEntries();
   const completed = entries.filter((entry) => entry.status === "completed");
   const moviesWatched = completed.filter((entry) =>
@@ -41,9 +42,13 @@ export default function ProfileScreen() {
   }
 
   function confirmLogout() {
+    if (Platform.OS === "web") {
+      if (window.confirm("Log out?")) logout();
+      return;
+    }
     Alert.alert("Log out?", undefined, [
       cancel,
-      { text: "Log out", style: "destructive", onPress: () => router.replace("/login") },
+      { text: "Log out", style: "destructive", onPress: logout },
     ], { cancelable: true });
   }
 

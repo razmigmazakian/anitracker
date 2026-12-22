@@ -1,9 +1,10 @@
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { Redirect, router } from "expo-router";
 import type { ComponentProps } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { useAuth } from "@/context/AuthContext";
 import PrimaryButton from "@/components/PrimaryButton";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 
@@ -14,6 +15,9 @@ const features: { icon: ComponentProps<typeof Ionicons>["name"]; text: string }[
 ];
 
 export default function WelcomeScreen() {
+  const { token } = useAuth();
+  if (token) return <Redirect href="/home" />;
+
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.hero}>
