@@ -14,6 +14,14 @@ import { catalogue } from "@/data/catalogue";
 
 const cancel: AlertButton = { text: "Cancel", style: "cancel" };
 
+function showInfo(title: string, message: string) {
+  if (Platform.OS === "web") {
+    window.alert(`${title}\n\n${message}`);
+  } else {
+    Alert.alert(title, message);
+  }
+}
+
 export default function ProfileScreen() {
   const { user, logout } = useAuth();
   const { entries, isLoading, error, refresh } = useEntries();
@@ -30,6 +38,10 @@ export default function ProfileScreen() {
   ];
 
   function chooseTheme() {
+    if (Platform.OS === "web") {
+      showInfo("Theme", "Dark mode is active. Light mode is coming soon.");
+      return;
+    }
     Alert.alert("Theme", "Choose a theme.", [
       cancel,
       { text: "Dark", onPress: () => Alert.alert("Theme", "Dark mode is active.") },
@@ -40,7 +52,7 @@ export default function ProfileScreen() {
   function showAbout() {
     const version = Constants.expoConfig?.version;
     const description = "Discover anime, track your episodes, and organize your watchlist.";
-    Alert.alert("AniTracker", version ? `Version ${version}\n${description}` : description);
+    showInfo("AniTracker", version ? `Version ${version}\n${description}` : description);
   }
 
   function confirmLogout() {
@@ -93,7 +105,7 @@ export default function ProfileScreen() {
             icon="notifications-outline"
             label="Notifications"
             value="Off"
-            onPress={() => Alert.alert("Notifications", "Notifications are not available in this version.")}
+            onPress={() => showInfo("Notifications", "Notifications are not available in this version.")}
           />
           <View style={styles.separator} />
           <SettingsRow icon="information-circle-outline" label="About AniTracker" onPress={showAbout} />
