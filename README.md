@@ -55,3 +55,75 @@ I used AI to help me understand coding concepts and organize Git commits and com
 ## Submission
 
 The `submission` tag identifies the version packaged for Project 2. The archive includes both the app and its API. Supply your own local environment files after extracting it.
+
+## Screen flow
+
+[Open the screen flow as a PNG](screenshots/flow-diagram.png)
+
+```mermaid
+flowchart TD
+  Start[Open app] --> Session{Valid saved session?}
+  Session -->|Yes| Home
+  Session -->|No session or expired| Welcome
+  Welcome --> Login[Log in]
+  Login -->|Create account| Register
+  Register -->|Account created| Login
+  Session -->|Offline| Retry
+  Retry --> Session
+  Login -->|Authenticated| Home
+  Home <--> Tabs[Tab bar]
+  Tabs <--> Discover
+  Tabs <--> Lists[My Lists]
+  Tabs <--> Profile
+  Home --> Details[Anime details]
+  Discover --> Details
+  Lists --> Details
+  Details --> Form[Add or edit entry]
+  Form -->|Save| Details
+  Profile -->|Log out| Welcome
+```
+
+## Database relationships
+
+[Open the database diagram as a PNG](screenshots/database.png)
+
+```mermaid
+erDiagram
+    User ||--o{ ListEntry : owns
+    User {
+        string id PK
+        string email UK
+        string username UK
+        string passwordHash
+        datetime createdAt
+    }
+    ListEntry {
+        string id PK
+        string userId FK
+        string animeId
+        ListStatus status
+        int episodesWatched
+        float score "optional"
+        string notes "optional, up to 200 characters"
+        datetime createdAt
+        datetime updatedAt
+    }
+```
+
+Each entry belongs to one user. The unique pair `(userId, animeId)` lets different users track the same title while preventing duplicates within one account. Deleting a user removes their entries. The catalogue supplies the anime IDs.
+
+## Screenshots
+
+Expo web in Chromium at 390 × 844 pixels. The sample account tracks four titles. Initials appear when cover images are unavailable.
+
+| Welcome | Log in | Register |
+| --- | --- | --- |
+| ![Welcome](screenshots/welcome.png) | ![Email and password login](screenshots/login.png) | ![New account form](screenshots/register.png) |
+
+| Home | Discover | My Lists |
+| --- | --- | --- |
+| ![Two series in progress](screenshots/home.png) | ![Catalogue search and filters](screenshots/discover.png) | ![Four saved titles](screenshots/lists.png) |
+
+| Details | Edit entry | Profile |
+| --- | --- | --- |
+| ![Frieren progress and notes](screenshots/details.png) | ![Updating episodes and score](screenshots/edit.png) | ![Account totals and settings](screenshots/profile.png) |
