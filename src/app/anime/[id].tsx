@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
-import { Alert, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import CoverArt from "@/components/CoverArt";
 import EmptyState from "@/components/EmptyState";
@@ -13,7 +13,7 @@ import { catalogue } from "@/data/catalogue";
 
 export default function AnimeDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { entries, removeEntry } = useEntries();
+  const { entries, removeEntry, isLoading, isSaving, error, saveError, refresh } = useEntries();
   const entry = entries.find((item) => item.animeId === id);
   const anime = catalogue.find((item) => item.id === id);
 
@@ -105,19 +105,30 @@ export default function AnimeDetailsScreen() {
         <Text style={styles.synopsis}>{anime.synopsis}</Text>
       </View>
 
-      {entry ? (
+      {saveError?.action === "remove" && saveError.animeId === animeId && (
+        <Text accessibilityRole="alert" style={styles.error}>{saveError.message}</Text>
+      )}
+      {isLoading ? (
+        <ActivityIndicator accessibilityLabel="Loading entry" color={colors.primary} />
+      ) : error ? (
         <View style={styles.actions}>
-          <PrimaryButton title="Edit Entry" icon="create-outline" onPress={openEntryForm} />
-          <PrimaryButton title="Remove from List" variant="danger" icon="trash-outline" onPress={confirmRemoval} />
+          <Text style={styles.error}>{error}</Text>
+          <PrimaryButton title="Retry" onPress={refresh} />
+        </View>
+      ) : entry ? (
+        <View style={styles.actions}>
+          <PrimaryButton disabled={isSaving} title="Edit Entry" icon="create-outline" onPress={openEntryForm} />
+          <PrimaryButton loading={isSaving} title="Remove from List" variant="danger" icon="trash-outline" onPress={confirmRemoval} />
         </View>
       ) : (
-        <PrimaryButton title="Add to My List" icon="add" onPress={openEntryForm} />
+        <PrimaryButton disabled={isSaving} title="Add to My List" icon="add" onPress={openEntryForm} />
       )}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  error: { color: colors.danger, fontSize: fontSize.medium },
   screen: {
     flex: 1,
     backgroundColor: colors.background,

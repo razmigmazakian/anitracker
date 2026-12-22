@@ -8,7 +8,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useEntries } from "@/context/EntriesContext";
 
 export default function HomeScreen() {
-  const { entries, updateEntry } = useEntries();
+  const { entries } = useEntries();
   const watching = entries.filter((entry) => entry.status === "watching");
   const { user } = useAuth();
   if (!user) return null;
@@ -20,9 +20,6 @@ export default function HomeScreen() {
       emptyMessage="Anime you mark as Watching will appear here."
       emptyActionLabel="Find something to watch"
       onEmptyAction={() => router.push("/discover")}
-      onIncrement={(entry, total) =>
-        updateEntry({ ...entry, episodesWatched: Math.min(entry.episodesWatched + 1, total) })
-      }
       footer={
         watching.length > 0 ? (
           <View style={styles.footer}>

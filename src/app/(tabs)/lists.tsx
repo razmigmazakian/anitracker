@@ -7,7 +7,7 @@ import StatusChip from "@/components/StatusChip";
 import { listStatuses, listStatusLabels } from "@/constants/listStatus";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { useEntries } from "@/context/EntriesContext";
-import type { ListEntry, ListStatus } from "@/types/anime";
+import type { ListStatus } from "@/types/anime";
 
 type StatusFilter = "all" | ListStatus;
 
@@ -21,7 +21,7 @@ const emptyMessages: Record<StatusFilter, string> = {
 };
 
 export default function ListsScreen() {
-  const { entries, isLoading, error, updateEntry } = useEntries();
+  const { entries, isLoading, error } = useEntries();
   const [selectedStatus, setSelectedStatus] = useState<StatusFilter>("all");
   const visibleEntries = selectedStatus === "all"
     ? entries
@@ -29,17 +29,12 @@ export default function ListsScreen() {
   const episodesWatched = entries.reduce((total, entry) => total + entry.episodesWatched, 0);
   const countFor = (status: ListStatus) => entries.filter((entry) => entry.status === status).length;
 
-  function incrementEpisode(entry: ListEntry, totalEpisodes: number) {
-    updateEntry({ ...entry, episodesWatched: Math.min(entry.episodesWatched + 1, totalEpisodes) });
-  }
-
   return (
     <EntryList
       entries={visibleEntries}
       emptyMessage={emptyMessages[selectedStatus]}
       emptyActionLabel={selectedStatus === "all" ? "Browse Discover" : undefined}
       onEmptyAction={() => router.push("/discover")}
-      onIncrement={incrementEpisode}
     >
       {!isLoading && (!error || entries.length > 0) && (
         <>

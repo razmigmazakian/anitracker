@@ -6,16 +6,18 @@ import { colors, fontSize, radius, spacing, touchTarget } from "@/constants/them
 type Props = {
   label: string;
   selected: boolean;
+  disabled?: boolean;
   onPress: () => void;
   accessibilityLabel?: string;
 };
 
-export default function StatusChip({ label, selected, onPress, accessibilityLabel }: Props) {
+export default function StatusChip({ label, selected, disabled, onPress, accessibilityLabel }: Props) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected, disabled }}
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [styles.chip, selected && styles.selected, pressed && styles.pressed]}
     >

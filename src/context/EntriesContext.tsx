@@ -10,10 +10,15 @@ type ApiEntry = Omit<SavedEntry, "score" | "notes"> & {
   notes: string | null;
 };
 
+type Change = "save" | "remove" | "episode";
+type SaveError = { animeId: string; action: Change; message: string };
+
 type EntriesContextValue = {
   entries: SavedEntry[];
   isLoading: boolean;
   isSaving: boolean;
+  saveError: SaveError | null;
+  logEpisode: (animeId: string) => Promise<boolean>;
   error: string | null;
   refresh: () => void;
   addEntry: (entry: ListEntry) => Promise<boolean>;
@@ -37,6 +42,7 @@ export function EntriesProvider({ children }: { children: ReactNode }) {
   const [entries, setEntries] = useState<SavedEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<SaveError | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
   const pending = useRef<AbortController | null>(null);
@@ -69,17 +75,20 @@ export function EntriesProvider({ children }: { children: ReactNode }) {
   function refresh() {
     if (isLoading || pending.current) return;
     setError(null);
+    setSaveError(null);
     setIsLoading(true);
     setRevision((value) => value + 1);
   }
 
-  async function mutate(animeId: string, method: "POST" | "PATCH" | "DELETE", body?: object) {
-    if (!user || isLoading || pending.current) return false;
+  async function mutate(
+    animeId: string, action: Change, method: "POST" | "PATCH" | "DELETE", body?: object,
+  ) {
+    if (!user || isLoading || error || pending.current) return false;
     let path: `/${string}` = "/entries";
     if (method !== "POST") {
       const existing = entries.find((entry) => entry.animeId === animeId);
       if (!existing) {
-        setError("Entry not found. Refresh your list.");
+        setSaveError({ animeId, action, message: "Entry not found. Refresh your list." });
         return false;
       }
       path = `/entries/${existing.id}`;
@@ -88,7 +97,7 @@ export function EntriesProvider({ children }: { children: ReactNode }) {
     const controller = new AbortController();
     pending.current = controller;
     setIsSaving(true);
-    setError(null);
+    setSaveError(null);
     try {
       const result = await request<{ entry: ApiEntry } | undefined>(path, {
         method, body, signal: controller.signal,
@@ -105,7 +114,8 @@ export function EntriesProvider({ children }: { children: ReactNode }) {
       return true;
     } catch (cause) {
       if (!controller.signal.aborted) {
-        setError(cause instanceof ApiError ? cause.message : "Could not save your changes.");
+        const message = cause instanceof ApiError ? cause.message : "Could not save your changes.";
+        setSaveError({ animeId, action, message });
       }
       return false;
     } finally {
@@ -115,20 +125,29 @@ export function EntriesProvider({ children }: { children: ReactNode }) {
   }
 
   function addEntry(entry: ListEntry) {
-    return mutate(entry.animeId, "POST", { animeId: entry.animeId, ...editableFields(entry) });
+    return mutate(entry.animeId, "save", "POST", { animeId: entry.animeId, ...editableFields(entry) });
   }
 
   function updateEntry(entry: ListEntry) {
-    return mutate(entry.animeId, "PATCH", editableFields(entry));
+    return mutate(entry.animeId, "save", "PATCH", editableFields(entry));
   }
 
   function removeEntry(animeId: string) {
-    return mutate(animeId, "DELETE");
+    return mutate(animeId, "remove", "DELETE");
+  }
+
+  async function logEpisode(animeId: string) {
+    const entry = entries.find((item) => item.animeId === animeId);
+    if (!entry || entry.status !== "watching") return false;
+    return mutate(animeId, "episode", "PATCH", { episodesWatched: entry.episodesWatched + 1 });
   }
 
   return (
     <EntriesContext.Provider
-      value={{ entries, isLoading, isSaving, error, refresh, addEntry, updateEntry, removeEntry }}
+      value={{
+        entries, isLoading, isSaving, error, saveError, refresh,
+        addEntry, updateEntry, removeEntry, logEpisode,
+      }}
     >
       {children}
     </EntriesContext.Provider>

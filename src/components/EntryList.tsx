@@ -21,7 +21,6 @@ type Props = {
   onEmptyAction?: () => void;
   children?: ReactNode;
   footer?: ReactNode;
-  onIncrement?: (entry: ListEntry, totalEpisodes: number) => void;
 };
 
 export default function EntryList({
@@ -32,9 +31,8 @@ export default function EntryList({
   onEmptyAction,
   children,
   footer,
-  onIncrement,
 }: Props) {
-  const { isLoading, error } = useEntries();
+  const { isLoading, isSaving, error, saveError, logEpisode } = useEntries();
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
@@ -59,7 +57,7 @@ export default function EntryList({
       {entries.map((entry) => {
         const anime = catalogue.find((item) => item.id === entry.animeId);
         if (!anime) return null;
-        const atEpisodeLimit = entry.episodesWatched >= anime.episodes;
+        const disabled = isLoading || isSaving || !!error || entry.episodesWatched >= anime.episodes;
         const progress = `${entry.episodesWatched} of ${anime.episodes} episodes`;
 
         return (
@@ -76,6 +74,9 @@ export default function EntryList({
                   {anime.title}
                 </Text>
                 <StatusBadge status={entry.status} />
+                {saveError?.action === "episode" && saveError.animeId === entry.animeId && (
+                  <Text accessibilityRole="alert" style={styles.error}>{saveError.message}</Text>
+                )}
                 <View style={styles.progressRow}>
                   <View style={styles.progressBar}>
                     <ProgressBar
@@ -90,17 +91,17 @@ export default function EntryList({
                 </View>
               </View>
             </Pressable>
-            {onIncrement && entry.status === "watching" ? (
+            {entry.status === "watching" ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Log one episode of ${anime.title}`}
-                accessibilityState={{ disabled: atEpisodeLimit }}
-                disabled={atEpisodeLimit}
-                onPress={() => onIncrement(entry, anime.episodes)}
+                accessibilityState={{ disabled }}
+                disabled={disabled}
+                onPress={() => void logEpisode(entry.animeId)}
                 style={({ pressed }) => [
                   styles.increment,
                   pressed && styles.incrementPressed,
-                  atEpisodeLimit && styles.disabled,
+                  disabled && styles.disabled,
                 ]}
               >
                 <Ionicons name="add" size={20} color={colors.primary} />

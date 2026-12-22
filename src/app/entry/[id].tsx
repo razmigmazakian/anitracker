@@ -1,7 +1,7 @@
-import { router, Stack, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback, useRef, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { z } from "zod";
 
 import PrimaryButton from "@/components/PrimaryButton";
@@ -19,9 +19,22 @@ type FieldErrors = Partial<Record<keyof z.output<typeof entrySchema>, string>>;
 
 export default function EntryFormScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { entries } = useEntries();
+  const { entries, isLoading, error, refresh } = useEntries();
   const anime = catalogue.find((item) => item.id === id);
   const entry = entries.find((item) => item.animeId === id);
+
+  if (isLoading || error) {
+    return (
+      <View style={[styles.screen, styles.content]}>
+        {error ? (
+          <>
+            <Text style={styles.error}>{error}</Text>
+            <PrimaryButton title="Retry" onPress={refresh} />
+          </>
+        ) : <ActivityIndicator accessibilityLabel="Loading entry" color={colors.primary} />}
+      </View>
+    );
+  }
 
   return anime ? (
     <EntryForm key={anime.id} anime={anime} entry={entry} />
@@ -34,7 +47,12 @@ export default function EntryFormScreen() {
 }
 
 function EntryForm({ anime, entry }: { anime: Anime; entry?: ListEntry }) {
-  const { addEntry, updateEntry } = useEntries();
+  const { addEntry, updateEntry, isSaving, saveError } = useEntries();
+  const focused = useRef(false);
+  useFocusEffect(useCallback(() => {
+    focused.current = true;
+    return () => { focused.current = false; };
+  }, []));
   const [isEditing] = useState(entry !== undefined);
   const [status, setStatus] = useState<ListStatus>(entry?.status ?? "planned");
   const [episodes, setEpisodes] = useState(String(entry?.episodesWatched ?? 0));
@@ -75,7 +93,7 @@ function EntryForm({ anime, entry }: { anime: Anime; entry?: ListEntry }) {
     setErrors({});
     const savedEntry: ListEntry = { animeId: anime.id, ...result.data };
     const saved = await (isEditing ? updateEntry(savedEntry) : addEntry(savedEntry));
-    if (!saved) return;
+    if (!saved || !focused.current) return;
 
     const message = `Your entry for ${anime.title} was saved.`;
     function leaveForm() {
@@ -117,6 +135,7 @@ function EntryForm({ anime, entry }: { anime: Anime; entry?: ListEntry }) {
             <StatusChip
               key={value}
               label={listStatusLabels[value]}
+              disabled={isSaving}
               selected={status === value}
               onPress={() => {
                 setStatus(value);
@@ -130,6 +149,7 @@ function EntryForm({ anime, entry }: { anime: Anime; entry?: ListEntry }) {
         {errors.status ? <Text style={styles.error}>{errors.status}</Text> : null}
       </View>
       <TextField
+        editable={!isSaving}
         label="Episodes watched"
         value={episodes}
         onChangeText={setEpisodes}
@@ -141,7 +161,7 @@ function EntryForm({ anime, entry }: { anime: Anime; entry?: ListEntry }) {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Decrease episodes watched"
-              disabled={episodeCount <= 0}
+              disabled={isSaving || episodeCount <= 0}
               onPress={() => stepEpisodes(-1)}
               style={({ pressed }) => [styles.stepButton, pressed && styles.stepPressed, episodeCount <= 0 && styles.stepDisabled]}
             >
@@ -150,7 +170,7 @@ function EntryForm({ anime, entry }: { anime: Anime; entry?: ListEntry }) {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Increase episodes watched"
-              disabled={episodeCount >= anime.episodes}
+              disabled={isSaving || episodeCount >= anime.episodes}
               onPress={() => stepEpisodes(1)}
               style={({ pressed }) => [styles.stepButton, pressed && styles.stepPressed, episodeCount >= anime.episodes && styles.stepDisabled]}
             >
@@ -160,6 +180,7 @@ function EntryForm({ anime, entry }: { anime: Anime; entry?: ListEntry }) {
         }
       />
       <TextField
+        editable={!isSaving}
         label="Score (optional)"
         value={score}
         onChangeText={setScore}
@@ -169,6 +190,7 @@ function EntryForm({ anime, entry }: { anime: Anime; entry?: ListEntry }) {
         placeholder="e.g. 8.5"
       />
       <TextField
+        editable={!isSaving}
         label="Notes (optional)"
         value={notes}
         onChangeText={setNotes}
@@ -179,7 +201,10 @@ function EntryForm({ anime, entry }: { anime: Anime; entry?: ListEntry }) {
         helperText={`${notes.length}/200`}
         placeholder="Thoughts, favourite episodes, where you left off..."
       />
-      <PrimaryButton title={isEditing ? "Save Changes" : "Add to List"} icon="checkmark" onPress={saveEntry} />
+      {saveError?.action === "save" && saveError.animeId === anime.id && (
+        <Text accessibilityRole="alert" style={styles.error}>{saveError.message}</Text>
+      )}
+      <PrimaryButton loading={isSaving} title={isEditing ? "Save Changes" : "Add to List"} icon="checkmark" onPress={saveEntry} />
     </ScrollView>
   );
 }
