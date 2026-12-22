@@ -1,9 +1,10 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import type { ComponentProps, ReactNode } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import CoverArt from "@/components/CoverArt";
+import LoadStatus from "@/components/LoadStatus";
 import EmptyState from "@/components/EmptyState";
 import ProgressBar from "@/components/ProgressBar";
 import StatusBadge from "@/components/StatusBadge";
@@ -32,19 +33,13 @@ export default function EntryList({
   children,
   footer,
 }: Props) {
-  const { isLoading, isSaving, error, saveError, logEpisode } = useEntries();
+  const { isLoading, isSaving, error, saveError, success, refresh, logEpisode } = useEntries();
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       {children}
-      {isLoading ? (
-        <ActivityIndicator style={styles.loader} color={colors.primary} accessibilityLabel="Loading list" />
-      ) : null}
-      {error ? (
-        <View style={styles.errorRow} accessibilityLiveRegion="polite">
-          <Ionicons name="alert-circle" size={20} color={colors.danger} accessibilityElementsHidden />
-          <Text style={styles.error}>{error}</Text>
-        </View>
+      {isLoading || error ? (
+        <LoadStatus label="Loading list…" error={error} onRetry={refresh} />
       ) : null}
       {!isLoading && !error && entries.length === 0 ? (
         <EmptyState
@@ -76,6 +71,9 @@ export default function EntryList({
                 <StatusBadge status={entry.status} />
                 {saveError?.action === "episode" && saveError.animeId === entry.animeId && (
                   <Text accessibilityRole="alert" style={styles.error}>{saveError.message}</Text>
+                )}
+                {success?.action === "episode" && success.animeId === entry.animeId && (
+                  <Text accessibilityLiveRegion="polite" style={styles.success}>Episode logged</Text>
                 )}
                 <View style={styles.progressRow}>
                   <View style={styles.progressBar}>
@@ -126,17 +124,7 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xlarge,
     gap: spacing.medium - 4,
   },
-  loader: {
-    paddingVertical: spacing.large,
-  },
-  errorRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.small,
-    padding: spacing.medium,
-    borderRadius: radius.medium,
-    backgroundColor: colors.dangerSoft,
-  },
+  success: { color: statusColors.completed, fontSize: fontSize.small },
   error: {
     flex: 1,
     color: colors.danger,

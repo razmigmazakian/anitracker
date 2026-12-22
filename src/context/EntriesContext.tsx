@@ -11,13 +11,15 @@ type ApiEntry = Omit<SavedEntry, "score" | "notes"> & {
 };
 
 type Change = "save" | "remove" | "episode";
-type SaveError = { animeId: string; action: Change; message: string };
+type EntryChange = { animeId: string; action: Change };
+type SaveError = EntryChange & { message: string };
 
 type EntriesContextValue = {
   entries: SavedEntry[];
   isLoading: boolean;
   isSaving: boolean;
   saveError: SaveError | null;
+  success: EntryChange | null;
   logEpisode: (animeId: string) => Promise<boolean>;
   error: string | null;
   refresh: () => void;
@@ -42,15 +44,27 @@ export function EntriesProvider({ children }: { children: ReactNode }) {
   const [entries, setEntries] = useState<SavedEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [success, setSuccess] = useState<EntryChange | null>(null);
   const [saveError, setSaveError] = useState<SaveError | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
   const pending = useRef<AbortController | null>(null);
 
   useEffect(() => {
+    if (!success) return;
+    const timer = setTimeout(() => setSuccess(null), 3000);
+    return () => clearTimeout(timer);
+  }, [success]);
+
+  useEffect(() => {
     if (!user) return;
     const controller = new AbortController();
     const { signal } = controller;
+    const timeout = setTimeout(() => {
+      controller.abort();
+      setError("Loading your list took too long. Please try again.");
+      setIsLoading(false);
+    }, 15000);
 
     async function load() {
       try {
@@ -61,12 +75,14 @@ export function EntriesProvider({ children }: { children: ReactNode }) {
           setError(cause instanceof ApiError ? cause.message : "Could not load your list.");
         }
       } finally {
+        clearTimeout(timeout);
         if (!signal.aborted) setIsLoading(false);
       }
     }
 
     void load();
     return () => {
+      clearTimeout(timeout);
       controller.abort();
       pending.current?.abort();
     };
@@ -76,6 +92,7 @@ export function EntriesProvider({ children }: { children: ReactNode }) {
     if (isLoading || pending.current) return;
     setError(null);
     setSaveError(null);
+    setSuccess(null);
     setIsLoading(true);
     setRevision((value) => value + 1);
   }
@@ -98,6 +115,7 @@ export function EntriesProvider({ children }: { children: ReactNode }) {
     pending.current = controller;
     setIsSaving(true);
     setSaveError(null);
+    setSuccess(null);
     try {
       const result = await request<{ entry: ApiEntry } | undefined>(path, {
         method, body, signal: controller.signal,
@@ -111,6 +129,7 @@ export function EntriesProvider({ children }: { children: ReactNode }) {
       } else {
         setEntries((previous) => previous.filter((entry) => entry.animeId !== animeId));
       }
+      if (action !== "save") setSuccess({ action, animeId });
       return true;
     } catch (cause) {
       if (!controller.signal.aborted) {
@@ -145,7 +164,7 @@ export function EntriesProvider({ children }: { children: ReactNode }) {
   return (
     <EntriesContext.Provider
       value={{
-        entries, isLoading, isSaving, error, saveError, refresh,
+        entries, isLoading, isSaving, error, saveError, success, refresh,
         addEntry, updateEntry, removeEntry, logEpisode,
       }}
     >

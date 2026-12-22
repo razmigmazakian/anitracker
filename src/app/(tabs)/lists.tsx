@@ -33,8 +33,8 @@ export default function ListsScreen() {
     <EntryList
       entries={visibleEntries}
       emptyMessage={emptyMessages[selectedStatus]}
-      emptyActionLabel={selectedStatus === "all" ? "Browse Discover" : undefined}
-      onEmptyAction={() => router.push("/discover")}
+      emptyActionLabel={selectedStatus === "all" ? "Browse Discover" : "Show all titles"}
+      onEmptyAction={() => selectedStatus === "all" ? router.push("/discover") : setSelectedStatus("all")}
     >
       {!isLoading && (!error || entries.length > 0) && (
         <>

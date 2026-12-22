@@ -1,8 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
-import { ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import CoverArt from "@/components/CoverArt";
+import LoadStatus from "@/components/LoadStatus";
 import EmptyState from "@/components/EmptyState";
 import PrimaryButton from "@/components/PrimaryButton";
 import ProgressBar from "@/components/ProgressBar";
@@ -13,7 +14,7 @@ import { catalogue } from "@/data/catalogue";
 
 export default function AnimeDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { entries, removeEntry, isLoading, isSaving, error, saveError, refresh } = useEntries();
+  const { entries, removeEntry, isLoading, isSaving, error, saveError, success, refresh } = useEntries();
   const entry = entries.find((item) => item.animeId === id);
   const anime = catalogue.find((item) => item.id === id);
 
@@ -108,13 +109,11 @@ export default function AnimeDetailsScreen() {
       {saveError?.action === "remove" && saveError.animeId === animeId && (
         <Text accessibilityRole="alert" style={styles.error}>{saveError.message}</Text>
       )}
-      {isLoading ? (
-        <ActivityIndicator accessibilityLabel="Loading entry" color={colors.primary} />
-      ) : error ? (
-        <View style={styles.actions}>
-          <Text style={styles.error}>{error}</Text>
-          <PrimaryButton title="Retry" onPress={refresh} />
-        </View>
+      {success?.action === "remove" && success.animeId === animeId && (
+        <Text accessibilityLiveRegion="polite" style={styles.success}>Removed from your list</Text>
+      )}
+      {isLoading || error ? (
+        <LoadStatus label="Loading entry…" error={error} onRetry={refresh} />
       ) : entry ? (
         <View style={styles.actions}>
           <PrimaryButton disabled={isSaving} title="Edit Entry" icon="create-outline" onPress={openEntryForm} />
@@ -128,6 +127,7 @@ export default function AnimeDetailsScreen() {
 }
 
 const styles = StyleSheet.create({
+  success: { color: statusColors.completed, fontSize: fontSize.medium },
   error: { color: colors.danger, fontSize: fontSize.medium },
   screen: {
     flex: 1,

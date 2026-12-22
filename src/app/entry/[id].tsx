@@ -1,10 +1,11 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
-import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { z } from "zod";
 
 import PrimaryButton from "@/components/PrimaryButton";
+import LoadStatus from "@/components/LoadStatus";
 import StatusChip from "@/components/StatusChip";
 import CoverArt from "@/components/CoverArt";
 import TextField from "@/components/TextField";
@@ -26,12 +27,7 @@ export default function EntryFormScreen() {
   if (isLoading || error) {
     return (
       <View style={[styles.screen, styles.content]}>
-        {error ? (
-          <>
-            <Text style={styles.error}>{error}</Text>
-            <PrimaryButton title="Retry" onPress={refresh} />
-          </>
-        ) : <ActivityIndicator accessibilityLabel="Loading entry" color={colors.primary} />}
+        <LoadStatus label="Loading entry…" error={error} onRetry={refresh} />
       </View>
     );
   }

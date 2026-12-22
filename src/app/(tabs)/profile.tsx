@@ -1,10 +1,11 @@
 import Constants from "expo-constants";
 import {
-  ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, Text, View,
+  Alert, Platform, ScrollView, StyleSheet, Text, View,
   type AlertButton,
 } from "react-native";
 
 import PrimaryButton from "@/components/PrimaryButton";
+import LoadStatus from "@/components/LoadStatus";
 import SettingsRow from "@/components/SettingsRow";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
@@ -15,7 +16,7 @@ const cancel: AlertButton = { text: "Cancel", style: "cancel" };
 
 export default function ProfileScreen() {
   const { user, logout } = useAuth();
-  const { entries, isLoading, error } = useEntries();
+  const { entries, isLoading, error, refresh } = useEntries();
   if (!user) return null;
 
   const completed = entries.filter((entry) => entry.status === "completed");
@@ -65,10 +66,8 @@ export default function ProfileScreen() {
         </View>
       </View>
 
-      {isLoading ? (
-        <ActivityIndicator accessibilityLabel="Loading statistics" color={colors.primary} />
-      ) : error ? (
-        <Text style={styles.danger}>{error}</Text>
+      {isLoading || error ? (
+        <LoadStatus label="Loading statistics…" error={error} onRetry={refresh} />
       ) : (
         <View style={styles.stats}>
           {stats.map(({ label, value }, index) => (
@@ -137,5 +136,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
   },
   separator: { height: 1, marginLeft: 60, backgroundColor: colors.border },
-  danger: { color: colors.danger, fontSize: fontSize.medium, fontWeight: "600" },
 });
