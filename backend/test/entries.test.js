@@ -70,3 +70,28 @@ test("creation validates catalogue data and enforces per-user uniqueness", { ski
   assert.equal(entry.episodesWatched, 0);
   assert.deepEqual(await b("GET", "", 200), { entries: [entry] });
 });
+
+test("only the owner may edit or delete an entry", { skip: !url }, async (t) => {
+  const { a, b, base, path } = await setup(t);
+  for (const method of ["POST", "GET", "PATCH", "DELETE"]) {
+    assert.equal((await fetch(base + (method === "POST" ? "" : path), { method })).status, 401);
+  }
+  const original = await a("GET", path, 200);
+  for (const body of [{}, { userId: "other" }, { animeId: "3" }, { episodesWatched: 29 }]) {
+    await a("PATCH", path, 400, body);
+  }
+  for (const [method, data] of [["PATCH", { notes: "private" }], ["PATCH", { episodesWatched: 1 }], ["DELETE"]]) {
+    assert.deepEqual(await b(method, path, 404, data), await b(method, "/missing", 404, data));
+  }
+  assert.deepEqual(await a("GET", path, 200), original);
+  const changes = { status: "completed", score: 8.5, episodesWatched: 28, notes: "done" };
+  const { entry } = await a("PATCH", path, 200, changes);
+  for (const key of Object.keys(changes)) assert.equal(entry[key], changes[key]);
+  const cleared = await a("PATCH", path, 200, { score: null, notes: null });
+  assert.equal(cleared.entry.notes, null);
+  assert.equal(cleared.entry.score, null);
+  assert.equal(cleared.entry.status, "completed");
+  await a("DELETE", path, 204);
+  await a("GET", path, 404);
+  assert.deepEqual(await a("GET", "", 200), { entries: [] });
+});

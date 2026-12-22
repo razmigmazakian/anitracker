@@ -21,3 +21,8 @@ export const createEntry = fields.extend({
   path: ["episodesWatched"],
   message: "Episode count exceeds the series length",
 });
+
+export const updateEntry = fields.partial().refine(
+  (data) => Object.keys(data).length > 0,
+  "Provide at least one field to update",
+);
