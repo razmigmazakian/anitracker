@@ -3,14 +3,15 @@ import { StyleSheet, Text, View } from "react-native";
 
 import EntryList from "@/components/EntryList";
 import PrimaryButton from "@/components/PrimaryButton";
-import { mockUser } from "@/constants/mockUser";
 import { colors, fontSize, spacing } from "@/constants/theme";
+import { useAuth } from "@/context/AuthContext";
 import { useEntries } from "@/context/EntriesContext";
 
 export default function HomeScreen() {
   const { entries, updateEntry } = useEntries();
   const watching = entries.filter((entry) => entry.status === "watching");
-  const firstName = mockUser.displayName.split(" ")[0];
+  const { user } = useAuth();
+  if (!user) return null;
 
   return (
     <EntryList
@@ -37,7 +38,7 @@ export default function HomeScreen() {
     >
       <View style={styles.welcome}>
         <Text accessibilityRole="header" style={styles.greeting}>
-          Welcome back, {firstName}
+          Welcome back, {user.username}
         </Text>
         <Text style={styles.subtitle}>Pick up where you left off.</Text>
       </View>

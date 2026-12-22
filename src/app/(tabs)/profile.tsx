@@ -1,5 +1,4 @@
 import Constants from "expo-constants";
-import { useAuth } from "@/context/AuthContext";
 import {
   ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, Text, View,
   type AlertButton,
@@ -7,16 +6,18 @@ import {
 
 import PrimaryButton from "@/components/PrimaryButton";
 import SettingsRow from "@/components/SettingsRow";
-import { mockUser } from "@/constants/mockUser";
 import { colors, fontSize, radius, spacing } from "@/constants/theme";
+import { useAuth } from "@/context/AuthContext";
 import { useEntries } from "@/context/EntriesContext";
 import { catalogue } from "@/data/catalogue";
 
 const cancel: AlertButton = { text: "Cancel", style: "cancel" };
 
 export default function ProfileScreen() {
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
   const { entries, isLoading, error } = useEntries();
+  if (!user) return null;
+
   const completed = entries.filter((entry) => entry.status === "completed");
   const moviesWatched = completed.filter((entry) =>
     catalogue.some((anime) => anime.id === entry.animeId && anime.type === "movie")
@@ -56,11 +57,11 @@ export default function ProfileScreen() {
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <View style={styles.header}>
         <View style={styles.avatar}>
-          <Text style={styles.initial}>{mockUser.displayName.charAt(0).toUpperCase()}</Text>
+          <Text style={styles.initial}>{Array.from(user.username)[0].toUpperCase()}</Text>
         </View>
         <View style={styles.identity}>
-          <Text accessibilityRole="header" style={styles.name}>{mockUser.displayName}</Text>
-          <Text style={styles.secondary}>{mockUser.email}</Text>
+          <Text accessibilityRole="header" style={styles.name}>{user.username}</Text>
+          <Text style={styles.secondary}>{user.email}</Text>
         </View>
       </View>
 

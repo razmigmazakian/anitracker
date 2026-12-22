@@ -1,10 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
-import { mockEntries } from "@/data/mockEntries";
+import { useAuth } from "@/context/AuthContext";
 import type { ListEntry } from "@/types/anime";
-
-const STORAGE_KEY = "anitracker:entries";
 
 type EntriesContextValue = {
   entries: ListEntry[];
@@ -18,54 +16,58 @@ type EntriesContextValue = {
 const EntriesContext = createContext<EntriesContextValue | null>(null);
 
 export function EntriesProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  const storageKey = user ? `anitracker:entries:${user.id}` : null;
   const [entries, setEntries] = useState<ListEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const didLoad = useRef(false);
 
   useEffect(() => {
+    if (!storageKey) return;
     let active = true;
 
-    async function loadEntries() {
+    const loadEntries = async () => {
       try {
-        const stored = await AsyncStorage.getItem(STORAGE_KEY);
+        const stored = await AsyncStorage.getItem(storageKey);
         if (!active) return;
 
-        setEntries(stored === null ? mockEntries : JSON.parse(stored));
+        setEntries(stored === null ? [] : JSON.parse(stored));
         didLoad.current = true;
       } catch {
         if (active) setError("Could not load your list.");
       } finally {
         if (active) setIsLoading(false);
       }
-    }
+    };
 
     void loadEntries();
     return () => {
       active = false;
     };
-  }, []);
+  }, [storageKey]);
 
   useEffect(() => {
     // A failed read must never overwrite the existing list with the initial empty array.
     if (isLoading || !didLoad.current) return;
 
+    if (!storageKey) return;
     let active = true;
 
-    async function saveEntries() {
+    const saveEntries = async () => {
       try {
-        await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+        await AsyncStorage.setItem(storageKey, JSON.stringify(entries));
         if (active) setError(null);
       } catch {
         if (active) setError("Could not save your list.");
       }
-    }
+    };
 
     void saveEntries();
     return () => {
       active = false;
     };
-  }, [entries, isLoading]);
+  }, [entries, isLoading, storageKey]);
 
   function addEntry(entry: ListEntry) {
     setEntries((previous) =>

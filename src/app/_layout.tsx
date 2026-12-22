@@ -14,9 +14,9 @@ export default function RootLayout() {
 }
 
 function Navigation() {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   return (
-    <EntriesProvider>
+    <EntriesProvider key={user?.id}>
       <StatusBar style="light" />
       <Stack
         screenOptions={{
@@ -32,7 +32,7 @@ function Navigation() {
         <Stack.Protected guard={!token}>
           <Stack.Screen name="login" options={{ headerTitle: "" }} />
         </Stack.Protected>
-        <Stack.Protected guard={!!token}>
+        <Stack.Protected guard={!!token && !!user}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="anime/[id]" options={{ title: "Details" }} />
           <Stack.Screen name="entry/[id]" options={{ title: "List entry" }} />
